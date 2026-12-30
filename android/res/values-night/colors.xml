@@ -19,6 +19,6 @@
     <color name="error_container">#7F1D1D</color>
     <color name="success">#2DD4BF</color>
     <color name="ripple">#33FF8A5C</color>
-    <color name="dock">#F2EFE7</color>
-    <color name="on_dock">#17201C</color>
+    <color name="dock">#1F2723</color>
+    <color name="on_dock">#F2EFE7</color>
 </resources>

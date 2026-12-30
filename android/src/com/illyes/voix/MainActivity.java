@@ -280,8 +280,10 @@ public class MainActivity extends Activity {
         String part = renderWords(partial);
         if (done.isEmpty() && part.isEmpty()) {
             transcriptView.setText(R.string.transcript_hint);
+            transcriptView.setTextColor(getColor(R.color.on_surface_variant));
             return;
         }
+        transcriptView.setTextColor(getColor(R.color.on_surface));
         SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append(done);
         if (!part.isEmpty()) {
@@ -1242,7 +1244,7 @@ public class MainActivity extends Activity {
                 String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 String tag = new JSONObject(body).optString("tag_name", "");
                 ui.post(() -> {
-                    if ("v3.1.4".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    if ("v3.1.5".equals(tag)) toast("Voix est à jour (" + tag + ").");
                     else new AlertDialog.Builder(this)
                             .setTitle("Mise à jour disponible : " + tag)
                             .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")

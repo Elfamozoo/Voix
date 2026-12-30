@@ -74,7 +74,7 @@ public class WaveView extends View {
             float barH = Math.max(minH, level * h);
             float x = gap + i * (barW + gap);
             float y = (h - barH) / 2f;
-            paint.setAlpha(progressMode || target > 0.03f ? 255 : 110);
+            paint.setAlpha(progressMode || target > 0.03f ? 255 : 170);
             rect.set(x, y, x + barW, y + barH);
             canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint);
         }
