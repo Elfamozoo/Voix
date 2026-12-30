@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voix</string>
+    <string name="tagline">Dictée locale · TinyASR</string>
+    <string name="languages">Langues</string>
+    <string name="history">Historique</string>
+    <string name="dictate">Dicter</string>
+    <string name="stop">Arrêter</string>
+    <string name="copy">Copier</string>
+    <string name="share">Partager</string>
+    <string name="clear">Effacer</string>
+    <string name="file">Fichier</string>
+    <string name="cancel">Annuler</string>
+    <string name="vocab">Vocabulaire</string>
+    <string name="bubble">Bulle</string>
+    <string name="privacy_note">Ton audio reste sur ton téléphone. Internet sert uniquement à télécharger des langues supplémentaires.</string>
+    <string name="transcript_hint">Ton texte apparaîtra ici. Choisis une langue, puis appuie sur Dicter.</string>
+</resources>

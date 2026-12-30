@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tokens v3: encre, vermillon, papier. Aucun dégradé. -->
+<resources>
+    <color name="primary">#C2410C</color>
+    <color name="primary_end">#C2410C</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#FDE8DC</color>
+    <color name="on_primary_container">#7C2D12</color>
+    <color name="background">#F7F5F0</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#ECE8DF</color>
+    <color name="on_surface">#17201C</color>
+    <color name="on_surface_variant">#4E5A54</color>
+    <color name="outline">#8A958E</color>
+    <color name="outline_variant">#D8D2C4</color>
+    <color name="error">#B91C1C</color>
+    <color name="error_end">#B91C1C</color>
+    <color name="on_error">#FFFFFF</color>
+    <color name="error_container">#FEE2E2</color>
+    <color name="success">#0E7C6B</color>
+    <color name="ripple">#33C2410C</color>
+    <color name="dock">#17201C</color>
+    <color name="on_dock">#F7F5F0</color>
+</resources>
