@@ -129,6 +129,20 @@ public class MainActivity extends Activity {
     private List<Word> partial = new ArrayList<>();
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        String theme = base.getSharedPreferences("voix", MODE_PRIVATE)
+                .getString("theme", "system");
+        if ("system".equals(theme)) { super.attachBaseContext(base); return; }
+        android.content.res.Configuration cfg =
+                new android.content.res.Configuration(base.getResources().getConfiguration());
+        int night = "dark".equals(theme)
+                ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                : android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        cfg.uiMode = (cfg.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK) | night;
+        super.attachBaseContext(base.createConfigurationContext(cfg));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("voix", MODE_PRIVATE);
@@ -1164,23 +1178,40 @@ public class MainActivity extends Activity {
             chevron.setTextColor(getColor(R.color.on_surface_variant));
             row.addView(chevron);
             row.setOnClickListener(v -> {
-                if (holder[0] != null) holder[0].dismiss();
                 if (idx == 0) {
-                    String[] themes = {"system", "light", "dark"};
-                    String cur = prefs.getString("theme", "system");
-                    String next = themes[(java.util.Arrays.asList(themes).indexOf(cur) + 1) % 3];
-                    prefs.edit().putString("theme", next).apply();
-                    recreate();
+                    String[] keys = {"system", "light", "dark"};
+                    String[] labels = {"Système", "Clair", "Sombre"};
+                    android.widget.PopupMenu menu = new android.widget.PopupMenu(this, row);
+                    for (int j = 0; j < keys.length; j++) {
+                        android.view.MenuItem item = menu.getMenu().add(0, j, j, labels[j]);
+                        item.setCheckable(true);
+                        item.setChecked(keys[j].equals(prefs.getString("theme", "system")));
+                    }
+                    menu.setOnMenuItemClickListener(item -> {
+                        prefs.edit().putString("theme", keys[item.getItemId()]).apply();
+                        if (holder[0] != null) holder[0].dismiss();
+                        recreate();
+                        return true;
+                    });
+                    menu.show();
                 } else if (idx == 1) {
                     int[] sizes = {17, 19, 21, 24, 28};
-                    int cur = prefs.getInt("text_size", 21);
-                    int next = sizes[0];
-                    for (int j = 0; j < sizes.length; j++)
-                        if (sizes[j] == cur) next = sizes[(j + 1) % sizes.length];
-                    prefs.edit().putInt("text_size", next).apply();
-                    transcriptView.setTextSize(next);
-                    showSettings();
+                    android.widget.PopupMenu menu = new android.widget.PopupMenu(this, row);
+                    for (int j = 0; j < sizes.length; j++) {
+                        android.view.MenuItem item = menu.getMenu().add(0, j, j, sizes[j] + " sp");
+                        item.setCheckable(true);
+                        item.setChecked(sizes[j] == prefs.getInt("text_size", 21));
+                    }
+                    menu.setOnMenuItemClickListener(item -> {
+                        int next = sizes[item.getItemId()];
+                        prefs.edit().putInt("text_size", next).apply();
+                        transcriptView.setTextSize(next);
+                        value.setText(next + " sp");
+                        return true;
+                    });
+                    menu.show();
                 } else {
+                    if (holder[0] != null) holder[0].dismiss();
                     checkUpdates();
                 }
             });
@@ -1211,7 +1242,7 @@ public class MainActivity extends Activity {
                 String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 String tag = new JSONObject(body).optString("tag_name", "");
                 ui.post(() -> {
-                    if ("v3.1.3".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    if ("v3.1.4".equals(tag)) toast("Voix est à jour (" + tag + ").");
                     else new AlertDialog.Builder(this)
                             .setTitle("Mise à jour disponible : " + tag)
                             .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")
