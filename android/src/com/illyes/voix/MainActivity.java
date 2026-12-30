@@ -176,6 +176,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_clear).setOnClickListener(v -> clearTranscript());
         findViewById(R.id.btn_languages).setOnClickListener(v -> showLanguages());
         findViewById(R.id.btn_history).setOnClickListener(v -> showHistory());
+        findViewById(R.id.btn_settings).setOnClickListener(v -> showSettings());
+        transcriptView.setTextSize(prefs.getInt("text_size", 21));
         findViewById(R.id.btn_vocab).setOnClickListener(v -> showVocab());
         findViewById(R.id.btn_bubble).setOnClickListener(v -> toggleBubble());
         findViewById(R.id.btn_bubble).setOnLongClickListener(v -> { showKeyboardSetup(); return true; });
@@ -202,6 +204,8 @@ public class MainActivity extends Activity {
                 ui.post(() -> setStatus("Erreur de préparation : " + e.getMessage()));
             }
         });
+        renderTranscript();
+        handleShareIntent(getIntent());
     }
 
     // ---------- UI helpers ----------
@@ -542,10 +546,7 @@ public class MainActivity extends Activity {
         } else {
             setStatus("Aucune parole détectée. Réessaie plus près du micro.");
         }
-        transcriptView.setTextSize(prefs.getInt("text_size", 21));
-        findViewById(R.id.btn_settings).setOnClickListener(v -> showSettings());
         renderTranscript();
-        handleShareIntent(getIntent());
     }
 
     @Override
@@ -1160,7 +1161,7 @@ public class MainActivity extends Activity {
                 String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 String tag = new JSONObject(body).optString("tag_name", "");
                 ui.post(() -> {
-                    if ("v3.1".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    if ("v3.1.1".equals(tag)) toast("Voix est à jour (" + tag + ").");
                     else new AlertDialog.Builder(this)
                             .setTitle("Mise à jour disponible : " + tag)
                             .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")
