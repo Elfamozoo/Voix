@@ -262,7 +262,7 @@ public class MainActivity extends Activity {
     }
 
     private void renderTranscript() {
-        String done = renderWords(committed);
+        String done = cleanDictation(renderWords(committed));
         String part = renderWords(partial);
         if (done.isEmpty() && part.isEmpty()) {
             transcriptView.setText(R.string.transcript_hint);
@@ -293,8 +293,8 @@ public class MainActivity extends Activity {
         if (t == null || t.isEmpty()) return t == null ? "" : t;
         t = t.replaceAll("(?i)\\bà la ligne\\b", "\n");
         t = t.replaceAll("(?i)\\bnouveau paragraphe\\b", "\n\n");
-        t = t.replaceAll("(?i)\\s+point d'interrogation\\b", " ?");
-        t = t.replaceAll("(?i)\\s+point d'exclamation\\b", " !");
+        t = t.replaceAll("(?i)[. ]*\\bpoint d'interrogation\\b\\.?", " ?");
+        t = t.replaceAll("(?i)[. ]*\\bpoint d'exclamation\\b\\.?", " !");
         t = t.replaceAll("(?i)\\s+point-virgule\\b", " ;");
         t = t.replaceAll("(?i)\\s+deux points\\b", " :");
         t = t.replaceAll("(?i)\\s+virgule\\b", ",");
@@ -1161,7 +1161,7 @@ public class MainActivity extends Activity {
                 String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 String tag = new JSONObject(body).optString("tag_name", "");
                 ui.post(() -> {
-                    if ("v3.1.1".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    if ("v3.1.2".equals(tag)) toast("Voix est à jour (" + tag + ").");
                     else new AlertDialog.Builder(this)
                             .setTitle("Mise à jour disponible : " + tag)
                             .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")
