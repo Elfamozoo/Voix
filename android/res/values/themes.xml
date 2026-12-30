@@ -34,4 +34,18 @@
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textColor">@color/primary</item>
     </style>
+    <style name="AppThemeLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:buttonStyle">@style/AppButton</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+    </style>
+    <style name="AppThemeDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#111613</item>
+        <item name="android:colorAccent">#FF8A5C</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:buttonStyle">@style/AppButton</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+    </style>
 </resources>

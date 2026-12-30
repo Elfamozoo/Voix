@@ -25,7 +25,11 @@ Fonctionne sur **Android 8.0+ (arm64)** — testé sur POCO F6.
 - **Clavier Voix** : maintenir pour dicter directement au curseur dans n'importe quelle app.
 - **Bulle flottante** : maintenir pour dicter par-dessus les autres apps, texte copié dans le presse-papiers.
 - **Vocabulaire personnel** : tes termes (noms, jargon) en indices de reconnaissance.
-- **Historique local** des dictées, copier/partager en un appui.
+- **Historique local** avec recherche, export Markdown, et export **sous-titres SRT** (horodatages par mot) en appui long.
+- **Partage entrant** : envoie un audio depuis WhatsApp/Fichiers vers Voix, il est transcrit directement.
+- **Widget écran d'accueil** : un appui pour dicter.
+- **Commandes de ponctuation** (« point », « virgule », « à la ligne »…) et nettoyage automatique (euh, répétitions, majuscules).
+- **Réglages** : thème clair/sombre/système, taille du texte, statistiques locales, vérification des mises à jour GitHub.
 - Interface papier/encre/vermillon, thèmes clair et sombre, accessibilité TalkBack, cibles tactiles 48 dp.
 
 ## Confidentialité

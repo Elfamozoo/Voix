@@ -44,6 +44,14 @@
             android:padding="12dp"
             android:contentDescription="Historique des dictées" />
         <ImageButton
+            android:id="@+id/btn_settings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_settings"
+            android:padding="12dp"
+            android:contentDescription="Réglages, statistiques et mises à jour" />
+        <ImageButton
             android:id="@+id/btn_languages"
             android:layout_width="48dp"
             android:layout_height="48dp"

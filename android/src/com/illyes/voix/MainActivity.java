@@ -124,13 +124,17 @@ public class MainActivity extends Activity {
     private Thread recordThread;
     private long recordStartMs = 0;
 
-    private static final class Word { String text; boolean join; }
+    private static final class Word { String text; boolean join; double start = -1; double end = -1; }
     private final List<Word> committed = new ArrayList<>();
     private List<Word> partial = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("voix", MODE_PRIVATE);
+        String themePref = prefs.getString("theme", "system");
+        if ("dark".equals(themePref)) setTheme(R.style.AppThemeDark);
+        else if ("light".equals(themePref)) setTheme(R.style.AppThemeLight);
         setContentView(R.layout.activity_main);
         View root = findViewById(R.id.root);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -140,7 +144,6 @@ public class MainActivity extends Activity {
                     v.getPaddingRight(), bars.bottom + dp(8));
             return insets;
         });
-        prefs = getSharedPreferences("voix", MODE_PRIVATE);
         selectedLang = prefs.getString("lang", "fr");
         packs = new PackManager(this);
 
@@ -276,8 +279,74 @@ public class MainActivity extends Activity {
     private String plainTranscript() {
         String done = renderWords(committed);
         String part = renderWords(partial);
-        if (part.isEmpty()) return done.trim();
-        return (done + (done.isEmpty() ? "" : " ") + part).trim();
+        String raw = part.isEmpty() ? done.trim()
+                : (done + (done.isEmpty() ? "" : " ") + part).trim();
+        return cleanDictation(raw);
+    }
+
+    /** Punctuation commands + light cleanup (fillers, repeats, capitalisation). */
+    static String cleanDictation(String t) {
+        if (t == null || t.isEmpty()) return t == null ? "" : t;
+        t = t.replaceAll("(?i)\\bà la ligne\\b", "\n");
+        t = t.replaceAll("(?i)\\bnouveau paragraphe\\b", "\n\n");
+        t = t.replaceAll("(?i)\\s+point d'interrogation\\b", " ?");
+        t = t.replaceAll("(?i)\\s+point d'exclamation\\b", " !");
+        t = t.replaceAll("(?i)\\s+point-virgule\\b", " ;");
+        t = t.replaceAll("(?i)\\s+deux points\\b", " :");
+        t = t.replaceAll("(?i)\\s+virgule\\b", ",");
+        t = t.replaceAll("(?i)\\s+point\\b", ".");
+        t = t.replaceAll("(?i)\\b(euh+|hum+|bah)\\b[ ,]*", "");
+        t = t.replaceAll("(?i)\\b(\\w+) \\1\\b", "$1");
+        t = t.replaceAll(" +", " ").replaceAll(" *\n *", "\n").trim();
+        StringBuilder sb = new StringBuilder(t);
+        boolean cap = true;
+        for (int i = 0; i < sb.length(); i++) {
+            char c = sb.charAt(i);
+            if (cap && Character.isLetter(c)) { sb.setCharAt(i, Character.toUpperCase(c)); cap = false; }
+            else if (c == '.' || c == '!' || c == '?' || c == '\n') cap = true;
+        }
+        return sb.toString();
+    }
+
+    private String buildSrt() {
+        StringBuilder sb = new StringBuilder();
+        List<Word> words = new ArrayList<>();
+        for (Word w : committed) if (w.start >= 0 && !w.text.trim().isEmpty()) words.add(w);
+        int idx = 1;
+        for (int i = 0; i < words.size(); i += 8) {
+            List<Word> chunk = words.subList(i, Math.min(words.size(), i + 8));
+            double start = chunk.get(0).start;
+            double end = Math.max(start + 0.5, chunk.get(chunk.size() - 1).end);
+            sb.append(idx++).append("\n")
+              .append(srtTime(start)).append(" --> ").append(srtTime(end)).append("\n")
+              .append(cleanDictation(renderWords(chunk))).append("\n\n");
+        }
+        return sb.toString();
+    }
+
+    private static String srtTime(double sec) {
+        long ms = Math.round(sec * 1000);
+        return String.format(Locale.US, "%02d:%02d:%02d,%03d",
+                ms / 3600000, (ms / 60000) % 60, (ms / 1000) % 60, ms % 1000);
+    }
+
+    private void shareTextFile(String name, String content, String mime) {
+        try {
+            File f = new File(getCacheDir(), name);
+            Files.write(f.toPath(), content.getBytes(StandardCharsets.UTF_8));
+            Uri uri = androidxFileUri(f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(mime);
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, "Exporter"));
+        } catch (Exception e) {
+            toast("Export impossible : " + e.getMessage());
+        }
+    }
+
+    private Uri androidxFileUri(File f) {
+        return android.net.Uri.parse("content://com.illyes.voix.files/" + f.getName());
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
@@ -473,7 +542,34 @@ public class MainActivity extends Activity {
         } else {
             setStatus("Aucune parole détectée. Réessaie plus près du micro.");
         }
+        transcriptView.setTextSize(prefs.getInt("text_size", 21));
+        findViewById(R.id.btn_settings).setOnClickListener(v -> showSettings());
         renderTranscript();
+        handleShareIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    private void handleShareIntent(Intent intent) {
+        if (intent == null) return;
+        Uri shared = null;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            shared = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        } else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            shared = intent.getData();
+        }
+        if (shared == null) return;
+        final Uri uri = shared;
+        setStatus("Fichier reçu, préparation de la transcription…");
+        bg.execute(() -> {
+            try { packs.ensureBundled(); } catch (Throwable ignored) {}
+            ui.post(() -> { preparing = false; recordBtn.setEnabled(true); refreshChips(); transcribeFile(uri); });
+        });
     }
 
     private List<Word> parseWords(JSONArray arr) {
@@ -485,6 +581,8 @@ public class MainActivity extends Activity {
             Word w = new Word();
             w.text = o.optString("text", "");
             w.join = o.optBoolean("join", false);
+            w.start = o.optDouble("start", -1);
+            w.end = o.optDouble("end", -1);
             if (!w.text.isEmpty()) out.add(w);
         }
         return out;
@@ -922,6 +1020,13 @@ public class MainActivity extends Activity {
             o.put("ts", System.currentTimeMillis());
             o.put("lang", lang);
             o.put("text", text);
+            String srt = buildSrt();
+            if (!srt.isEmpty()) o.put("srt", srt);
+            int words = text.trim().isEmpty() ? 0 : text.trim().split("\\s+").length;
+            prefs.edit()
+                    .putInt("stat_words", prefs.getInt("stat_words", 0) + words)
+                    .putInt("stat_dictations", prefs.getInt("stat_dictations", 0) + 1)
+                    .apply();
             JSONArray out = new JSONArray();
             out.put(o);
             for (int i = 0; i < arr.length() && i < 99; i++) out.put(arr.getJSONObject(i));
@@ -947,11 +1052,27 @@ public class MainActivity extends Activity {
             String preview = text.length() > 90 ? text.substring(0, 90) + "…" : text;
             labels.add(df.format(new Date(o.optLong("ts"))) + " · " + langName(o.optString("lang")) + "\n" + preview);
         }
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(8), dp(16), 0);
+        EditText search = new EditText(this);
+        search.setHint("Rechercher dans l'historique…");
+        search.setSingleLine(true);
+        root.addView(search);
         ListView lv = new ListView(this);
-        lv.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        lv.setAdapter(adapter);
+        root.addView(lv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(420)));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            public void onTextChanged(CharSequence c, int a, int b, int d) { adapter.getFilter().filter(c); }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Historique")
-                .setView(lv)
+                .setView(root)
+                .setNeutralButton("Exporter", (d, w) -> exportHistory(items))
                 .setNegativeButton("Tout effacer", (d, w) -> {
                     //noinspection ResultOfMethodCallIgnored
                     historyFile().delete();
@@ -959,6 +1080,13 @@ public class MainActivity extends Activity {
                 })
                 .setPositiveButton("Fermer", null)
                 .create();
+        lv.setOnItemLongClickListener((parent, view, pos, id) -> {
+            JSONObject o = items.get(pos);
+            String srt = o.optString("srt");
+            if (!srt.isEmpty()) shareTextFile("voix-sous-titres.srt", srt, "application/x-subrip");
+            else shareTextFile("voix-dictee.txt", o.optString("text"), "text/plain");
+            return true;
+        });
         lv.setOnItemClickListener((parent, view, pos, id) -> {
             String text = items.get(pos).optString("text");
             committed.clear();
@@ -970,6 +1098,82 @@ public class MainActivity extends Activity {
             dialog.dismiss();
         });
         dialog.show();
+    }
+
+    private void exportHistory(List<JSONObject> items) {
+        StringBuilder sb = new StringBuilder("# Historique Voix\n\n");
+        DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.FRANCE);
+        for (JSONObject o : items) {
+            sb.append("## ").append(df.format(new Date(o.optLong("ts"))))
+              .append(" · ").append(langName(o.optString("lang"))).append("\n\n")
+              .append(o.optString("text")).append("\n\n");
+        }
+        shareTextFile("voix-historique.md", sb.toString(), "text/markdown");
+    }
+
+    private void showSettings() {
+        int words = prefs.getInt("stat_words", 0);
+        int dictations = prefs.getInt("stat_dictations", 0);
+        int minutesSaved = Math.round(words / 40f - words / 150f);
+        String[] options = {
+            "Thème : " + prefs.getString("theme", "system"),
+            "Taille du texte : " + prefs.getInt("text_size", 21) + " sp",
+            "Vérifier les mises à jour (GitHub)",
+            "Statistiques : " + dictations + " dictées · " + words + " mots · ~"
+                    + Math.max(0, minutesSaved) + " min gagnées vs clavier"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Réglages")
+                .setItems(options, (d, which) -> {
+                    if (which == 0) {
+                        String[] themes = {"system", "light", "dark"};
+                        String cur = prefs.getString("theme", "system");
+                        String next = themes[(java.util.Arrays.asList(themes).indexOf(cur) + 1) % 3];
+                        prefs.edit().putString("theme", next).apply();
+                        toast("Thème : " + next);
+                        recreate();
+                    } else if (which == 1) {
+                        int[] sizes = {17, 19, 21, 24, 28};
+                        int cur = prefs.getInt("text_size", 21);
+                        int next = sizes[0];
+                        for (int i = 0; i < sizes.length; i++)
+                            if (sizes[i] == cur) next = sizes[(i + 1) % sizes.length];
+                        prefs.edit().putInt("text_size", next).apply();
+                        transcriptView.setTextSize(next);
+                        toast("Texte : " + next + " sp");
+                    } else if (which == 2) {
+                        checkUpdates();
+                    }
+                })
+                .setPositiveButton("Fermer", null)
+                .show();
+    }
+
+    private void checkUpdates() {
+        toast("Vérification sur GitHub…");
+        bg.execute(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                        new java.net.URL("https://api.github.com/repos/Elfamozoo/Voix/releases/latest").openConnection();
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setConnectTimeout(8000);
+                String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                String tag = new JSONObject(body).optString("tag_name", "");
+                ui.post(() -> {
+                    if ("v3.1".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    else new AlertDialog.Builder(this)
+                            .setTitle("Mise à jour disponible : " + tag)
+                            .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")
+                            .setPositiveButton("Ouvrir GitHub", (d, w) -> startActivity(new Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/Elfamozoo/Voix/releases/latest"))))
+                            .setNegativeButton("Plus tard", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                ui.post(() -> toast("Vérification impossible : " + e.getMessage()));
+            }
+        });
     }
 
     @Override
