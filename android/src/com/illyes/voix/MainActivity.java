@@ -293,14 +293,16 @@ public class MainActivity extends Activity {
         if (t == null || t.isEmpty()) return t == null ? "" : t;
         t = t.replaceAll("(?i)\\bà la ligne\\b", "\n");
         t = t.replaceAll("(?i)\\bnouveau paragraphe\\b", "\n\n");
-        t = t.replaceAll("(?i)[. ]*\\bpoint d'interrogation\\b\\.?", " ?");
-        t = t.replaceAll("(?i)[. ]*\\bpoint d'exclamation\\b\\.?", " !");
+        t = t.replaceAll("(?i)[. ]*\\bpoints? d'interrogation\\b\\.?", " ?");
+        t = t.replaceAll("(?i)[. ]*\\bpoints? d'exclamation\\b\\.?", " !");
         t = t.replaceAll("(?i)\\s+point-virgule\\b", " ;");
         t = t.replaceAll("(?i)\\s+deux points\\b", " :");
         t = t.replaceAll("(?i)\\s+virgule\\b", ",");
         t = t.replaceAll("(?i)\\s+point\\b", ".");
         t = t.replaceAll("(?i)\\b(euh+|hum+|bah)\\b[ ,]*", "");
         t = t.replaceAll("(?i)\\b(\\w+) \\1\\b", "$1");
+        t = t.replaceAll("\\s*[,;]\\s*([!?])", " $1");
+        t = t.replaceAll("\\s+([,.])", "$1");
         t = t.replaceAll(" +", " ").replaceAll(" *\n *", "\n").trim();
         StringBuilder sb = new StringBuilder(t);
         boolean cap = true;
@@ -1115,39 +1117,87 @@ public class MainActivity extends Activity {
     private void showSettings() {
         int words = prefs.getInt("stat_words", 0);
         int dictations = prefs.getInt("stat_dictations", 0);
-        int minutesSaved = Math.round(words / 40f - words / 150f);
-        String[] options = {
-            "Thème : " + prefs.getString("theme", "system"),
-            "Taille du texte : " + prefs.getInt("text_size", 21) + " sp",
-            "Vérifier les mises à jour (GitHub)",
-            "Statistiques : " + dictations + " dictées · " + words + " mots · ~"
-                    + Math.max(0, minutesSaved) + " min gagnées vs clavier"
+        int minutesSaved = Math.max(0, Math.round(words / 40f - words / 150f));
+        String theme = prefs.getString("theme", "system");
+        String themeLabel = "dark".equals(theme) ? "Sombre" : "light".equals(theme) ? "Clair" : "Système";
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(8), dp(20), dp(8));
+
+        TextView stats = new TextView(this);
+        stats.setText(dictations + " dictées  ·  " + words + " mots\n~" + minutesSaved + " min gagnées vs clavier");
+        stats.setTextSize(15);
+        stats.setTextColor(getColor(R.color.on_primary_container));
+        stats.setBackgroundResource(R.drawable.bg_badge);
+        stats.setPadding(dp(16), dp(14), dp(16), dp(14));
+        root.addView(stats);
+
+        String[][] rows = {
+            {"Thème", themeLabel},
+            {"Taille du texte", prefs.getInt("text_size", 21) + " sp"},
+            {"Mises à jour", "Vérifier sur GitHub"}
         };
-        new AlertDialog.Builder(this)
+        AlertDialog[] holder = new AlertDialog[1];
+        for (int i = 0; i < rows.length; i++) {
+            final int idx = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(4), dp(16), dp(4), dp(16));
+            row.setBackgroundResource(android.R.drawable.list_selector_background);
+            row.setClickable(true);
+            TextView label = new TextView(this);
+            label.setText(rows[i][0]);
+            label.setTextSize(16);
+            label.setTextColor(getColor(R.color.on_surface));
+            row.addView(label, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            TextView value = new TextView(this);
+            value.setText(rows[i][1]);
+            value.setTextSize(15);
+            value.setTextColor(getColor(R.color.primary));
+            row.addView(value);
+            TextView chevron = new TextView(this);
+            chevron.setText("  ›");
+            chevron.setTextSize(18);
+            chevron.setTextColor(getColor(R.color.on_surface_variant));
+            row.addView(chevron);
+            row.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                if (idx == 0) {
+                    String[] themes = {"system", "light", "dark"};
+                    String cur = prefs.getString("theme", "system");
+                    String next = themes[(java.util.Arrays.asList(themes).indexOf(cur) + 1) % 3];
+                    prefs.edit().putString("theme", next).apply();
+                    recreate();
+                } else if (idx == 1) {
+                    int[] sizes = {17, 19, 21, 24, 28};
+                    int cur = prefs.getInt("text_size", 21);
+                    int next = sizes[0];
+                    for (int j = 0; j < sizes.length; j++)
+                        if (sizes[j] == cur) next = sizes[(j + 1) % sizes.length];
+                    prefs.edit().putInt("text_size", next).apply();
+                    transcriptView.setTextSize(next);
+                    showSettings();
+                } else {
+                    checkUpdates();
+                }
+            });
+            root.addView(row);
+            if (i < rows.length - 1) {
+                View div = new View(this);
+                div.setBackgroundColor(getColor(R.color.outline_variant));
+                root.addView(div, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
+        }
+        holder[0] = new AlertDialog.Builder(this)
                 .setTitle("Réglages")
-                .setItems(options, (d, which) -> {
-                    if (which == 0) {
-                        String[] themes = {"system", "light", "dark"};
-                        String cur = prefs.getString("theme", "system");
-                        String next = themes[(java.util.Arrays.asList(themes).indexOf(cur) + 1) % 3];
-                        prefs.edit().putString("theme", next).apply();
-                        toast("Thème : " + next);
-                        recreate();
-                    } else if (which == 1) {
-                        int[] sizes = {17, 19, 21, 24, 28};
-                        int cur = prefs.getInt("text_size", 21);
-                        int next = sizes[0];
-                        for (int i = 0; i < sizes.length; i++)
-                            if (sizes[i] == cur) next = sizes[(i + 1) % sizes.length];
-                        prefs.edit().putInt("text_size", next).apply();
-                        transcriptView.setTextSize(next);
-                        toast("Texte : " + next + " sp");
-                    } else if (which == 2) {
-                        checkUpdates();
-                    }
-                })
+                .setView(root)
                 .setPositiveButton("Fermer", null)
-                .show();
+                .create();
+        holder[0].show();
     }
 
     private void checkUpdates() {
@@ -1161,7 +1211,7 @@ public class MainActivity extends Activity {
                 String body = new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 String tag = new JSONObject(body).optString("tag_name", "");
                 ui.post(() -> {
-                    if ("v3.1.2".equals(tag)) toast("Voix est à jour (" + tag + ").");
+                    if ("v3.1.3".equals(tag)) toast("Voix est à jour (" + tag + ").");
                     else new AlertDialog.Builder(this)
                             .setTitle("Mise à jour disponible : " + tag)
                             .setMessage("Télécharge le nouvel APK depuis GitHub Releases.")
